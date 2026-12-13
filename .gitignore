@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# ROS 2 / colcon
+build/
+install/
+log/
+
+# Editors
+.vscode/
+.idea/
