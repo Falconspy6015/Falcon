@@ -1,22 +1,72 @@
 # UAV–UGV Control
 
-ROS 2 Jazzy package for PPO-based UAV waypoint generation and MAVROS setpoint control around a UGV.
+ROS 2 Jazzy project for UAV waypoint generation, PX4 SITL, MAVROS setpoint control, and PPO experiments with a ground vehicle (UGV).
 
-## Current status
+## Project status
 
-The deployment launch has been smoke-tested on Ubuntu 24.04 / ROS 2 Jazzy with the `dhav` Conda environment and PX4 SITL:
+The repository now contains two different pieces of work:
 
-- `uav_ugv_deploy.launch.py` starts PX4 SITL/Gazebo, spawns the local cube URDF, and starts PPO inference.
-- PX4/Gazebo startup succeeds, the cube entity is created, and the PPO archive loads.
-- PPO publishes `/waypoints` at about 10 Hz.
-- QGroundControl and MAVROS can be run separately from the deployment launch.
-- A best-effort QoS fix for the PPO velocity subscription is in source. Rebuild and restart before treating it as verified; the previous installed node logged an incompatible reliability warning.
+- An earlier PX4/Gazebo deployment path that was smoke-tested at commit `419675a` on Ubuntu 24.04 / ROS 2 Jazzy. That version started PX4 SITL, spawned the cube model, loaded PPO inference, and published `/waypoints`. This was a component smoke test, not autonomous flight.
+- A newer live Gazebo training experiment added in commits `d9d96bd` and `4489340`. It adds a Gazebo Gymnasium environment and a training entry point, plus a revised launch file. **The current `master` launch and training integration have not been verified end to end.**
 
-**This is not yet an end-to-end autonomous flight.** The launch does not start MAVROS, the Gazebo-to-ROS pose bridge, or `setpoints_node`. The cube is a stationary physics prop, and inference currently has no live obstacle input.
+The current launch file differs from the earlier tested launch: it hardcodes `~/ros2_ws/src/cube_sim`, `~/PX4-Autopilot`, and `/home/aarush/rl_env/bin/python`; asks PX4 to run `gz_f450`; spawns a cube and three static sphere obstacles; and does not launch PPO inference, the training node, MAVROS, or the setpoint controller. It also constructs a Gazebo bridge node without adding it to the returned `LaunchDescription`, so that bridge does not run. The older launch arguments (`sim_dir`, `px4_dir`, `python_executable`) are no longer accepted by this version.
 
-## Run the current smoke setup
+The live training environment is experimental. It expects ROS topics that the current launch does not provide, does not reset the simulator between episodes, and keeps running indefinitely (`terminated` and `truncated` remain false). Do not treat it as a completed training or flight workflow yet.
 
-Use the workspace root for the build and launch commands:
+## Current code map
+
+- `launch/uav_ugv_deploy.launch.py`: current PX4/Gazebo launch variant; spawns the cube and static obstacles.
+- `uav_ugv_control/gazebo_training_env.py`: Gymnasium-style environment and ROS/Gazebo topic handling for live training.
+- `uav_ugv_control/gazebo_train.py`: Stable-Baselines3 PPO training loop for the live environment.
+- `uav_ugv_control/ppo_inference_node.py`: loads a PPO model, builds observations, and publishes `/waypoints`.
+- `uav_ugv_control/setpoints_node.py`: streams MAVROS local-position setpoints and requests OFFBOARD/arming.
+- `uav_ugv_control/uav_ugv_env.py`, `train_ppo.py`, `evaluate_ppo.py`: earlier Gymnasium training/evaluation path.
+- `uav_ugv_control/sim_assets/urdf/cube.urdf`: simple cube stand-in; it is not a wheeled or controllable UGV.
+- `launch/uav_ugv_deploy_legacy.launch.py`: older custom-world launch path.
+
+## Major work available
+
+Aarush, Anshu, Sarwajit, and Vishvaa: please claim a workstream in an issue or team discussion before changing shared launch/control behavior. Each item below can be tackled independently.
+
+### 1. Restore configurable, reproducible launch arguments
+
+Replace the hardcoded machine-specific paths with launch arguments for the PX4 checkout, simulation assets, Python executable, and model. Check that the selected PX4 target and Gazebo model exist in the documented PX4 version. Keep training opt-in so launching the simulator cannot unexpectedly start a long run. Document the actual launch command only after validating it from a clean terminal.
+
+### 2. Finish Gazebo-to-ROS topic wiring
+
+The training environment subscribes to:
+
+- UGV pose: `/model/ros/cube/pose` (`geometry_msgs/PoseStamped`)
+- UAV pose: `/gazebo/uav/pose` (`geometry_msgs/PoseStamped`)
+- UAV velocity: `/mavros/local_position/velocity_local` (`geometry_msgs/TwistStamped`)
+- Nearest obstacle point: `/nearest_obstacle_point_map` (`geometry_msgs/PointStamped`)
+- Nearest obstacle radius: `/nearest_obstacle_radius` (`std_msgs/Float32`)
+
+It publishes waypoints on `waypoints` (`geometry_msgs/PoseArray`). Confirm Gazebo's actual topic names and message types for the spawned entities, add the required bridges/adapters, and ensure the current launch actually includes them. The launch-created obstacles are static spheres; there is no obstacle detector publishing the nearest-obstacle topics yet. Align names, coordinate frames, units, and QoS across the environment, bridge, and consumers.
+
+### 3. Make the training node installable and configurable
+
+`gazebo_train.py` is not registered as a console script in `setup.py`, and the launch's training node is commented out of the `LaunchDescription`. The training script imports `gazebo_training_env` as a top-level module, while the project uses the `uav_ugv_control` package. Fix the package import and register a `gazebo_train` entry point. Replace hardcoded model and log paths with parameters or command-line options. Declare required ROS and Python runtime dependencies and include required assets in installation/package instructions.
+
+### 4. Define episode reset and training behavior
+
+`GazeboTrainingEnv.reset()` resets environment bookkeeping but does not reset or reposition Gazebo/PX4. Specify a repeatable reset protocol, handle stale/missing sensor data and simulator restarts, and define episode termination/truncation conditions. Check that observations and rewards are finite and match the intended policy inputs. Record reproducible training settings and evaluate saved checkpoints on fixed scenarios before using them for inference.
+
+### 5. Integrate MAVROS and control safely
+
+The current launch does not start MAVROS or `setpoints_node`. Bring them up as explicit, independently switchable launch options. The setpoint node can request OFFBOARD and arm; add clear preconditions, stale-input handling, and an opt-in arming path. Verify the reference frames and waypoint contract from PPO through MAVROS before flight-control testing.
+
+### 6. Turn the cube into a useful UGV test model
+
+The current cube URDF is a stationary physics prop with no wheels, drive plugin, or trajectory controller. Add a controllable UGV or define a repeatable moving-reference source, then verify its pose is bridged into ROS and followed by the UAV policy.
+
+### 7. Add repeatable verification
+
+Existing automated checks are primarily lint checks. Add focused checks for observation/reward calculation, topic contracts, model loading, waypoint publication, launch arguments, reset behavior, and a documented SITL smoke procedure. Rebuild the ROS package after source changes; an already installed node may still run stale code.
+
+## Previously tested baseline
+
+At commit `419675a`, the following command was used from the workspace root with ROS 2 Jazzy and the `dhav` Conda environment. It documents the earlier configurable launch, **not the current hardcoded launch on `master`**:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -31,54 +81,13 @@ ros2 launch uav_ugv_control uav_ugv_deploy.launch.py \
   python_executable:="$CONDA_PREFIX/bin/python"
 ```
 
-The launch starts PX4 in a separate terminal. To attach a Gazebo GUI to a headless server, run `gz sim -g` in another terminal. Start QGroundControl separately if you want a GCS connection.
+In that baseline, PX4/Gazebo startup, cube spawning, PPO archive loading, and `/waypoints` publication were observed. It did not demonstrate autonomous flight. MAVROS, a live Gazebo pose/obstacle bridge, and `setpoints_node` were separate or missing. To attach a GUI to a headless Gazebo server, `gz sim -g` was used in another terminal. QGroundControl was also run separately.
 
-MAVROS is also a separate process in the current setup. With PX4 SITL running, start it in another terminal:
+MAVROS SITL connection used:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 ros2 launch mavros px4.launch fcu_url:=udp://:14540@127.0.0.1:14580
 ```
 
-MAVROS needs the GeographicLib geoid dataset installed. The MAVROS setpoint controller can request OFFBOARD mode and arm the simulated vehicle, so do not start it until the input topics are live and its safety behavior has been reviewed.
-
-## Major work still needed
-
-Collaborators: Aarush, Anshu, Sarwajit, and Vishvaa. Please claim a workstream below before changing shared launch or control behavior.
-
-### 1. Bridge Gazebo state into ROS
-
-The launch spawns the cube but does not bridge its pose to `/model/cube/pose`, which PPO subscribes to. Determine the Gazebo pose topic and message type for the spawned entity, then add a bridge or adapter that publishes the expected ROS message continuously. Confirm the pose changes when the simulated object moves.
-
-### 2. Bring up MAVROS and the setpoint controller coherently
-
-The current launch starts PX4, cube spawning, and PPO only. It does not start MAVROS or `setpoints_node`. Add an explicit bringup path for MAVROS and the controller, with clear launch arguments and a safe default that does not arm unexpectedly. Add the missing runtime dependencies to `package.xml`, including `mavros_msgs` and the message/launch packages used by the nodes.
-
-### 3. Make the UGV move
-
-`sim_assets/urdf/cube.urdf` is a simple 1 m, 10 kg cube without wheels, a drive plugin, or a trajectory controller. Replace or extend it with a controllable UGV (or a clearly defined moving test model) so policy evaluation has a moving reference.
-
-### 4. Feed real obstacle observations to inference
-
-The training environment generates obstacles, but `ppo_inference_node.py` currently uses a fixed far-away obstacle sentinel. Add a simulator obstacle input and make the deployed observation match the training observation in units, frames, and ordering. Validate the trained policy against repeatable trajectories before using it for control.
-
-### 5. Add control safety and state checks
-
-Before enabling OFFBOARD/arming, handle empty or stale waypoints, missing state/pose feedback, and MAVROS service failures. Make arming opt-in, add a clear abort/hold behavior, and verify that the coordinate frame used by MAVROS, Gazebo, PPO, and the setpoint node is consistent.
-
-### 6. Finish packaging and repeatable verification
-
-- `setup.py` installs launch files and model archives, but not `sim_assets`; make the URDF available from an installed package or document that source-tree `sim_dir` is required.
-- Declare runtime dependencies in `package.xml` (including `mavros_msgs`; currently only `rclpy` and `ament_index_python` are declared).
-- Add a Conda/environment lock file for the Python dependencies used by training and inference.
-- Existing tests are lint checks. Add tests for observation construction, model loading, waypoint output, bridge inputs, and SITL integration.
-
-## Code map
-
-- `uav_ugv_control/ppo_inference_node.py`: converts UAV/UGV state to PPO observations and publishes `/waypoints`.
-- `uav_ugv_control/setpoints_node.py`: streams MAVROS local-position setpoints and requests OFFBOARD/arming.
-- `uav_ugv_control/uav_ugv_env.py`: Gymnasium training/evaluation environment.
-- `uav_ugv_control/train_ppo.py`, `evaluate_ppo.py`: model training and evaluation.
-- `launch/uav_ugv_deploy.launch.py`: current PX4/Gazebo/cube/PPO smoke launch.
-- `launch/uav_ugv_deploy_legacy.launch.py`: older custom-world launch path.
-- `uav_ugv_control/sim_assets/urdf/cube.urdf`: temporary cube stand-in.
+MAVROS requires the GeographicLib geoid dataset. The earlier machine reported a dataset installation error, so confirm that installation before relying on global-position features.
