@@ -1,17 +1,38 @@
 
+import argparse
 from pathlib import Path
 
 from stable_baselines3 import PPO
 from stable_baselines3.common.env_checker import check_env
 
+from .paths import get_package_dir
 from .uav_ugv_env import UAVUGVEnv
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-MODEL_DIR = ROOT_DIR / "models"
+
+def parse_args():
+    """Parse CLI arguments for PPO training."""
+    package_dir = get_package_dir()
+    parser = argparse.ArgumentParser(description='Train PPO policy for UAV-UGV control.')
+    parser.add_argument(
+        '--model-dir',
+        type=Path,
+        default=package_dir / 'models',
+        help='Directory to save trained model archives.',
+    )
+    parser.add_argument(
+        '--log-dir',
+        type=Path,
+        default=package_dir / 'logs',
+        help='Directory for TensorBoard logs.',
+    )
+    return parser.parse_args()
 
 
 def main():
-    MODEL_DIR.mkdir(parents=True, exist_ok=True)
+    args = parse_args()
+    model_dir = args.model_dir.expanduser().resolve()
+    log_dir = args.log_dir.expanduser().resolve()
+    model_dir.mkdir(parents=True, exist_ok=True)
     env = UAVUGVEnv()
     env.randomize_trajectory = False
 
@@ -26,19 +47,19 @@ def main():
         batch_size=64,
         gamma=0.99,
         verbose=1,
-        tensorboard_log=str(ROOT_DIR / "logs"),
+        tensorboard_log=str(log_dir),
         seed=42,
     )
 
     model.learn(total_timesteps=200_000)
-    model.save(str(MODEL_DIR / "ppo_random_obstacles"))
+    model.save(str(model_dir / "ppo_random_obstacles"))
 
     env.randomize_trajectory = True
     model.learn(
         total_timesteps=300_000,
         reset_num_timesteps=False,
     )
-    model.save(str(MODEL_DIR / "ppo_random_obstacles_trajectory"))
+    model.save(str(model_dir / "ppo_random_obstacles_trajectory"))
     env.close()
     print("Training complete. Model saved.")
 

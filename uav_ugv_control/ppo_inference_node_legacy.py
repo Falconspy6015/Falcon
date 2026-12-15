@@ -8,12 +8,16 @@ from geometry_msgs.msg import PoseStamped, TwistStamped, Pose , PoseArray
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from stable_baselines3 import PPO
 
+from .paths import resolve_model_path
+
+
 class PPOInferenceNode(Node):
     def __init__(self):
         super().__init__('ppo_inference_node')
 
-        # Load the trained PPO model (provide absolute path or package path)
-        model_path = os.path.expanduser('~/ros2_ws/src/uav_ugv_control/models/ppo_random_obstacles_trajectory.zip')
+        self.declare_parameter('model_path', '')
+        param_model_path = self.get_parameter('model_path').get_parameter_value().string_value
+        model_path = str(resolve_model_path(param_model_path or None))
         if os.path.exists(model_path):
             self.model = PPO.load(model_path, force_reset=True)
             self.get_logger().info(f"Loaded PPO model from {model_path}")
