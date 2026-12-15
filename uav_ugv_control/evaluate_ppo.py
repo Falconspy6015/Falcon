@@ -1,25 +1,43 @@
-from pathlib import Path
+import argparse
 
 import matplotlib.pyplot as plt
 import numpy as np
 from stable_baselines3 import PPO
 
+from .paths import resolve_model_path
 from .uav_ugv_env import UAVUGVEnv
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT_DIR / "models" / "ppo_random_obstacles_trajectory.zip"
 N_EPISODES = 50
 
 
+def parse_args():
+    """Parse CLI arguments for PPO evaluation."""
+    parser = argparse.ArgumentParser(description='Evaluate a trained PPO policy.')
+    parser.add_argument(
+        '--model-path',
+        default=None,
+        help='Optional path to model archive; defaults to ament_index share/models.',
+    )
+    parser.add_argument(
+        '--episodes',
+        type=int,
+        default=N_EPISODES,
+        help='Number of evaluation episodes.',
+    )
+    return parser.parse_args()
+
+
 def main():
+    args = parse_args()
+    model_path = resolve_model_path(args.model_path)
     env = UAVUGVEnv()
     env.randomize_trajectory = True
-    model = PPO.load(str(MODEL_PATH))
+    model = PPO.load(str(model_path))
 
     results = []
     example = None
 
-    for episode in range(N_EPISODES):
+    for episode in range(args.episodes):
         obs, _ = env.reset(seed=1000 + episode)
         obstacles = env.obstacles.copy()
 
@@ -80,7 +98,7 @@ def main():
     minimum_obstacle_distance = np.min([r["min_distance"] for r in results])
 
     print("\n========== EVALUATION SUMMARY ==========")
-    print(f"Episodes evaluated: {N_EPISODES}")
+    print(f"Episodes evaluated: {args.episodes}")
     print(f"Collision rate: {collision_rate:.1f}%")
     print(f"Episode completion rate: {completion_rate:.1f}%")
     print(f"Mean episode reward: {mean_reward:.2f}")
