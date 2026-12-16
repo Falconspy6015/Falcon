@@ -21,7 +21,7 @@ def generate_launch_description():
         os.environ.get('CUBE_SIM_DIR', ''),
     )
     default_control_dir = _get_package_share_or_default(
-        'uav_ugv_control',
+        'uav_ppo',
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     )
     default_model_path = os.path.join(
@@ -93,7 +93,7 @@ def generate_launch_description():
 
     # 4. Run the PPO Inference Node
     ppo_node = Node(
-        package='uav_ugv_control',
+        package='uav_ppo',
         executable='ppo_inference',
         name='ppo_inference_node',
         prefix=python_executable,

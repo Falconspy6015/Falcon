@@ -2,12 +2,12 @@ import os
 from glob import glob
 from setuptools import find_packages, setup
 
-package_name = 'uav_ugv_control'
+package_name = 'uav_ppo'
 
 setup(
     name=package_name,
     version='0.0.0',
-    packages=find_packages(exclude=['test']),
+    packages=["scripts"],
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
@@ -29,8 +29,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-           'ppo_inference = uav_ugv_control.ppo_inference_node:main',
-           'setpoints_node = uav_ugv_control.setpoints_node:main',
+           'ppo_inference = scripts.ppo_inference_node:main',
+           'setpoints_node = scripts.setpoints_node:main',
         ],
     },
 )
