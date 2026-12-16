@@ -3,7 +3,7 @@ from typing import Optional
 
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 
-PACKAGE_NAME = 'uav_ugv_control'
+PACKAGE_NAME = 'uav_ppo'
 DEFAULT_MODEL_NAME = 'ppo_random_obstacles_trajectory.zip'
 
 

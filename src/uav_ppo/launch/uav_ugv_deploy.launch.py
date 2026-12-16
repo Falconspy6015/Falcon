@@ -103,7 +103,7 @@ def generate_launch_description():
     # 3. Run the PPO Inference Node using your virtual environment Python executable
     '''
     ppo_node = Node(
-        package='uav_ugv_control',
+        package='uav_ppo',
         executable='ppo_inference',
         name='ppo_inference_node',
         prefix='/home/aarush/rl_env/bin/python',
@@ -111,7 +111,7 @@ def generate_launch_description():
     )
     '''
     gazebo_training_node = Node(
-    package='uav_ugv_control',
+    package='uav_ppo',
     executable='gazebo_train',
     name='gazebo_training_node',
     prefix='/home/aarush/rl_env/bin/python',
