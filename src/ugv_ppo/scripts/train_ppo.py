@@ -9,9 +9,7 @@ from rclpy.node import Node
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
 
-from scripts.dashboard import LiveTrainingDashboard
 from scripts.direct_env import MecanumDirectEnv
-from scripts.sim2d_env import Simple2DMecanumEnv
 
 
 class PPOTrainer(Node):
@@ -22,8 +20,6 @@ class PPOTrainer(Node):
         self.declare_parameter("environment_dim", 20)
         self.declare_parameter("waypoint_radius", 1.5)
         self.declare_parameter("waypoint_timeout", 6.0)
-        self.declare_parameter("use_sim2d", True)
-        self.declare_parameter("dashboard", True)
         self.declare_parameter("resume_from", "")
         self.declare_parameter("save_dir", os.path.expanduser("~/Project_PathBlazers-real_bot/src/bots/models"))
 
@@ -32,8 +28,6 @@ class PPOTrainer(Node):
         self.environment_dim = self.get_parameter("environment_dim").value
         self.waypoint_radius = self.get_parameter("waypoint_radius").value
         self.waypoint_timeout = self.get_parameter("waypoint_timeout").value
-        self.use_sim2d = self.get_parameter("use_sim2d").value
-        self.dashboard = self.get_parameter("dashboard").value
         self.resume_from = self.get_parameter("resume_from").value
         self.save_dir = self.get_parameter("save_dir").value
         os.makedirs(self.save_dir, exist_ok=True)
@@ -43,17 +37,13 @@ def main(args=None):
     rclpy.init(args=args)
     trainer = PPOTrainer()
 
-    if trainer.use_sim2d:
-        trainer.get_logger().info("Using fast 2D kinematic simulator (no Gazebo required for training).")
-        env = Simple2DMecanumEnv(environment_dim=trainer.environment_dim)
-    else:
-        env = MecanumDirectEnv(environment_dim=trainer.environment_dim)
-        executor = MultiThreadedExecutor()
-        executor.add_node(env)
-        executor.add_node(trainer)
-        spin_thread = threading.Thread(target=executor.spin, daemon=True)
-        spin_thread.start()
-        time.sleep(2.0)
+    env = MecanumDirectEnv(environment_dim=trainer.environment_dim)
+    executor = MultiThreadedExecutor()
+    executor.add_node(env)
+    executor.add_node(trainer)
+    spin_thread = threading.Thread(target=executor.spin, daemon=True)
+    spin_thread.start()
+    time.sleep(2.0)
 
     checkpoint_cb = CheckpointCallback(
         save_freq=5000,
@@ -86,8 +76,6 @@ def main(args=None):
         reset_timesteps = True
 
     callbacks = [checkpoint_cb]
-    if trainer.dashboard and trainer.use_sim2d:
-        callbacks.append(LiveTrainingDashboard(update_freq=25))
 
     trainer.get_logger().info(f"Starting SB3 PPO training for {trainer.total_timesteps} steps...")
     model.learn(
@@ -100,8 +88,7 @@ def main(args=None):
     model.save(final_path)
     trainer.get_logger().info(f"Saved PPO model to {final_path}.zip")
 
-    if not trainer.use_sim2d:
-        env.destroy_node()
+    env.destroy_node()
     trainer.destroy_node()
     rclpy.shutdown()
 

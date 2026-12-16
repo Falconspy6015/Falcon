@@ -1,3 +1,3 @@
 # Codex
 
-Reserved for Codex project configuration; currently empty.
+Reserved for Codex project configuration. Currently empty.

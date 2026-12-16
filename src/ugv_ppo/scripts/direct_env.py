@@ -16,23 +16,12 @@ from sensor_msgs.msg import LaserScan
 from tf2_ros import TransformBroadcaster
 from visualization_msgs.msg import Marker, MarkerArray
 
-from scripts.astar_planner import GridAStarPlanner
+from scripts.astar_planner import GridAStarPlanner, check_pos
 
 
 GOAL_REACHED_DIST = 0.40
 COLLISION_DIST = 0.50
 TIME_DELTA = 0.1
-
-
-def check_pos(x: float, y: float) -> bool:
-    obstacles = [
-        (-3.8, -6.2, 6.2, 3.8), (-1.3, -2.7, 4.7, -0.2), (-0.3, -4.2, 2.7, 1.3),
-        (-0.8, -4.2, -2.3, -4.2), (-1.3, -3.7, -0.8, -2.7), (4.2, 0.8, -1.8, -3.2),
-        (4, 2.5, 0.7, -3.2), (6.2, 3.8, -3.3, -4.2), (4.2, 1.3, 3.7, 1.5), (-3.0, -7.2, 0.5, -1.5)
-    ]
-    if any(x1 > x > x2 and y1 > y > y2 for x1, x2, y1, y2 in obstacles) or not (-4.5 <= x <= 4.5 and -4.5 <= y <= 4.5):
-        return False
-    return True
 
 
 class MecanumDirectEnv(gym.Env, Node):

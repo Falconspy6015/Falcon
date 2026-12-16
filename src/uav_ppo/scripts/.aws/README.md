@@ -1,3 +1,3 @@
 # AWS
 
-Reserved for AWS project configuration; currently empty.
+Reserved for AWS project configuration. Currently empty.

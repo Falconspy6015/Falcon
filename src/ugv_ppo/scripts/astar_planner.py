@@ -5,7 +5,18 @@ from typing import List, Tuple
 
 import numpy as np
 
-from scripts.sim2d_env import check_pos
+
+OBSTACLES = [
+    (-3.8, -6.2, 6.2, 3.8), (-1.3, -2.7, 4.7, -0.2), (-0.3, -4.2, 2.7, 1.3),
+    (-0.8, -4.2, -2.3, -4.2), (-1.3, -3.7, -0.8, -2.7), (4.2, 0.8, -1.8, -3.2),
+    (4, 2.5, 0.7, -3.2), (6.2, 3.8, -3.3, -4.2), (4.2, 1.3, 3.7, 1.5), (-3.0, -7.2, 0.5, -1.5),
+]
+
+
+def check_pos(x: float, y: float) -> bool:
+    if any(x1 > x > x2 and y1 > y > y2 for x1, x2, y1, y2 in OBSTACLES) or not (-4.5 <= x <= 4.5 and -4.5 <= y <= 4.5):
+        return False
+    return True
 
 
 class GridAStarPlanner:
