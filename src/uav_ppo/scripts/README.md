@@ -8,6 +8,8 @@ ROS 2 nodes and PPO environments for the UAV package.
 - `ppo_inference_node_legacy.py` — older inference variant using different Gazebo/MAVROS topics.
 - `setpoints_node.py` — streams `/waypoints` to MAVROS and requests OFFBOARD mode and arming.
 - `paths.py` — resolves the package share directory and model archive paths.
+- `gazebo_uav_pose.py` — publishes `/gazebo/uav/pose` (`f450_0` pose from Gazebo `/world/default/pose/info`).
+- `obstacle_detector_publisher.py` — clusters `/f450/rgbd/points` with DBSCAN and publishes `/nearest_obstacle_point_map` and `/nearest_obstacle_radius`.
 
 ## Environments and training
 
@@ -21,10 +23,3 @@ ROS 2 nodes and PPO environments for the UAV package.
 
 - `sim_assets/urdf/cube.urdf` — simple cube stand-in for the UGV.
 - `__init__.py` — marks the Python package.
-
-## Companion root scripts
-
-These live in the repository root and are not installed as package entry points:
-
-- `gazebo_uav_pose.py` — publishes `/gazebo/uav/pose` from Gazebo `/world/default/pose/info`.
-- `obstacle_detector_publisher.py` — publishes `/nearest_obstacle_point_map` and `/nearest_obstacle_radius` from `/f450/rgbd/points`.

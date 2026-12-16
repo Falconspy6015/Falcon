@@ -31,6 +31,8 @@ setup(
         'console_scripts': [
            'ppo_inference = scripts.ppo_inference_node:main',
            'setpoints_node = scripts.setpoints_node:main',
+           'gazebo_uav_pose = scripts.gazebo_uav_pose:main',
+           'obstacle_detector_publisher = scripts.obstacle_detector_publisher:main',
         ],
     },
 )
