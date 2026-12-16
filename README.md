@@ -1,10 +1,11 @@
-# UAV–UGV Control
+# Falcon
 
-ROS 2 Jazzy package for PPO-based UAV waypoint generation and MAVROS setpoint control around a UGV.
+ROS 2 Jazzy UAV/UGV project with PX4 SITL, MAVROS, Gazebo, and PPO policies.
 
-## Current status
+## Packages
 
-The deployment launch has been smoke-tested on Ubuntu 24.04 / ROS 2 Jazzy with the `dhav` Conda environment and PX4 SITL:
+- `src/uav_ppo/` — UAV PPO waypoint generation, PX4/Gazebo launch files, and MAVROS setpoint control.
+- `src/ugv_ppo/` — Mecanum UGV PPO + A* navigation, robot description, and Gazebo worlds.
 
 - `uav_ugv_deploy.launch.py` starts PX4 SITL/Gazebo, spawns the local cube URDF, obstacles and starts PPO inference.
 - PX4/Gazebo startup succeeds, the cube and obstacle entities are   created, and the PPO archive loads.
@@ -15,28 +16,14 @@ The deployment launch has been smoke-tested on Ubuntu 24.04 / ROS 2 Jazzy with t
 - Point-cloud obstacle detection (`obstacle_detector_publisher.py`) consumes `/f450/rgbd/points` and `/gazebo/uav/pose`, transforms points from camera frame to `base_link` and `map`, filters ground points (`z > 0.15`), voxel-downsamples (`0.05 m`), clusters with `DBSCAN` (`eps=0.25`, `min_samples=10`), fits a sphere via least squares, and publishes `/nearest_obstacle_point_map` and `/nearest_obstacle_radius`.
 - Continued PPO training (`gazebo_train.py` + `gazebo_training_env.py`) uses `GazeboTrainingEnv` and `GazeboMetricsCallback` with `Stable-Baselines3` (`PPO.load` on `ppo_random_obstacles_trajectory.zip`, saving `ppo_gazebo_trained` and logging TensorBoard metrics)[cite: 3, 4].
 
-**This is not yet an end-to-end autonomous flight.** The launch does not start MAVROS, the Gazebo-to-ROS pose bridge, or `setpoints_node`. The cube is a stationary physics prop, and inference currently has no live obstacle input.
-
-## Run the current smoke setup
-
-Use the workspace root for the build and launch commands:
+## Build
 
 ```bash
-source /opt/ros/jazzy/setup.bash
-conda activate dhav
-cd ~/Desktop/uav_ugv_control
-colcon build --packages-select uav_ugv_control
+colcon build --packages-select uav_ppo ugv_ppo
 source install/setup.bash
-
-ros2 launch uav_ugv_control uav_ugv_deploy.launch.py \
-  sim_dir:="$PWD/uav_ugv_control/sim_assets" \
-  px4_dir:="$HOME/PX4-Autopilot" \
-  python_executable:="$CONDA_PREFIX/bin/python"
 ```
 
-The launch starts PX4 in a separate terminal. To attach a Gazebo GUI to a headless server, run `gz sim -g` in another terminal. Start QGroundControl separately if you want a GCS connection.
-
-MAVROS is also a separate process in the current setup. With PX4 SITL running, start it in another terminal:
+## Launch
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -81,7 +68,7 @@ Before enabling OFFBOARD mode or arming, guard against empty or stale waypoints,
 - Add a Conda/environment lock file for the Python dependencies used by training and inference.
 - Existing tests are lint checks. Add tests for observation construction, model loading, waypoint output, bridge inputs, and SITL integration.
 
-## Code map
+## Status
 
 - `uav_ugv_control/ppo_inference_node.py`: converts UAV/UGV state to PPO observations and publishes `/waypoints`.
 - `uav_ugv_control/setpoints_node.py`: streams MAVROS local-position setpoints and requests OFFBOARD/arming.
