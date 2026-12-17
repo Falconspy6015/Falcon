@@ -90,20 +90,22 @@ class GridAStarPlanner:
         self._cached_goal = (None, None)
         self._wp_idx = 0
 
-    def get_subgoal(self, rx: float, ry: float, gx: float, gy: float) -> Tuple[float, float]:
+    def get_subgoal(
+        self, rx: float, ry: float, gx: float, gy: float, lookahead_dist: float = 1.2
+    ) -> Tuple[float, float]:
         if not self._cached_path or self._cached_goal != (gx, gy):
             full_path = self.plan(rx, ry, gx, gy)
             self._cached_path = full_path + [(gx, gy)]
             self._cached_goal = (gx, gy)
             self._wp_idx = 0
 
-        # Never backtrack: jump to the closest waypoint ahead, then advance if within 0.35m
+        # Never backtrack: jump to the closest waypoint ahead, then look ahead along the path
         dists = [math.hypot(px - rx, py - ry) for px, py in self._cached_path[self._wp_idx:]]
         if dists:
             self._wp_idx += int(np.argmin(dists))
         while self._wp_idx < len(self._cached_path) - 1:
             wx, wy = self._cached_path[self._wp_idx]
-            if math.hypot(wx - rx, wy - ry) < 0.35:
+            if math.hypot(wx - rx, wy - ry) < lookahead_dist:
                 self._wp_idx += 1
             else:
                 break

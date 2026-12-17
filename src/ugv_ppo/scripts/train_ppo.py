@@ -5,6 +5,7 @@ import time
 
 import rclpy
 from rclpy.executors import MultiThreadedExecutor
+from ament_index_python.packages import get_package_share_directory
 from rclpy.node import Node
 from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import CheckpointCallback
@@ -21,7 +22,10 @@ class PPOTrainer(Node):
         self.declare_parameter("waypoint_radius", 1.5)
         self.declare_parameter("waypoint_timeout", 6.0)
         self.declare_parameter("resume_from", "")
-        self.declare_parameter("save_dir", os.path.expanduser("~/Project_PathBlazers-real_bot/src/bots/models"))
+        self.declare_parameter(
+            "save_dir",
+            os.path.join(get_package_share_directory("ugv_ppo"), "models"),
+        )
 
         self.total_timesteps = self.get_parameter("total_timesteps").value
         self.file_name = self.get_parameter("file_name").value
@@ -78,11 +82,14 @@ def main(args=None):
     callbacks = [checkpoint_cb]
 
     trainer.get_logger().info(f"Starting SB3 PPO training for {trainer.total_timesteps} steps...")
-    model.learn(
-        total_timesteps=trainer.total_timesteps,
-        callback=callbacks,
-        reset_num_timesteps=reset_timesteps,
-    )
+    try:
+        model.learn(
+            total_timesteps=trainer.total_timesteps,
+            callback=callbacks,
+            reset_num_timesteps=reset_timesteps,
+        )
+    except KeyboardInterrupt:
+        trainer.get_logger().info("Training interrupted (Ctrl+C), saving latest model...")
 
     final_path = os.path.join(trainer.save_dir, f"{trainer.file_name}_best")
     model.save(final_path)

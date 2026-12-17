@@ -1,17 +1,21 @@
 import os
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import AppendEnvironmentVariable, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
-    bots = get_package_share_directory('ugv_ppo')
-    world = os.path.join(bots, 'world', 'world.sdf')
-    model = os.path.join(bots, 'urdf', 'mogi_bot_mecanum.urdf')
+    ugv_ppo = get_package_share_directory('ugv_ppo')
+    world = os.path.join(ugv_ppo, 'world', 'world.sdf')
+    model = os.path.join(ugv_ppo, 'urdf', 'mogi_bot_mecanum.urdf')
     gz = get_package_share_directory('ros_gz_sim')
     return LaunchDescription([
+        AppendEnvironmentVariable(
+            name='GZ_SIM_RESOURCE_PATH',
+            value=os.path.dirname(ugv_ppo),
+        ),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(gz, 'launch', 'gz_sim.launch.py')),
             launch_arguments={'gz_args': world + ' -r', 'on_exit_shutdown': 'true'}.items()),

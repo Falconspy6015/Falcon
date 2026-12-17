@@ -2,9 +2,9 @@
 
 <robot name="mogi_bot" xmlns:xacro="http://www.ros.org/wiki/xacro" xmlns:gz="http://gazebosim.org/schema">
 
-  <xacro:include filename="$(find bots)/urdf/mogi_bot_mecanum.gazebo"/>
+  <xacro:include filename="$(find ugv_ppo)/urdf/mogi_bot_mecanum.gazebo"/>
 
-  <xacro:include filename="$(find bots)/urdf/materials.xacro" />
+  <xacro:include filename="$(find ugv_ppo)/urdf/materials.xacro" />
 
   <link name="base_footprint"></link>
 
@@ -37,7 +37,7 @@
     <visual name='base_link_visual'>
       <origin xyz="0 0 0" rpy=" 0 0 0"/>
       <geometry>
-        <mesh filename="package://bots/meshes/mogi_bot.dae"/>
+        <mesh filename="package://ugv_ppo/meshes/mogi_bot.dae"/>
       </geometry>
       </visual>
 
@@ -71,7 +71,7 @@
     <visual name='front_left_wheel_visual'>
       <origin xyz="0 0 0" rpy="1.5707 0 0"/>
       <geometry>
-        <mesh filename="package://bots/meshes/mecanum_wheel_left.STL" scale="0.002 .002 0.002"/>
+        <mesh filename="package://ugv_ppo/meshes/mecanum_wheel_left.STL" scale="0.002 .002 0.002"/>
       </geometry>
       <material name="green"/>
     </visual>
@@ -106,7 +106,7 @@
     <visual name='rear_left_wheel_visual'>
       <origin xyz="0 0 0" rpy="1.5707 0 0"/>
       <geometry>
-        <mesh filename="package://bots/meshes/mecanum_wheel_right.STL" scale="0.002 .002 0.002"/>
+        <mesh filename="package://ugv_ppo/meshes/mecanum_wheel_right.STL" scale="0.002 .002 0.002"/>
       </geometry>
       <material name="green"/>
     </visual>
@@ -141,7 +141,7 @@
     <visual name='front_right_wheel_visual'>
       <origin xyz="0 0 0" rpy="1.5707 0 0"/>
       <geometry>
-        <mesh filename="package://bots/meshes/mecanum_wheel_right.STL" scale="0.002 .002 0.002"/>
+        <mesh filename="package://ugv_ppo/meshes/mecanum_wheel_right.STL" scale="0.002 .002 0.002"/>
       </geometry>
       <material name="green"/>
     </visual>
@@ -176,7 +176,7 @@
     <visual name='rear_right_wheel_visual'>
       <origin xyz="0 0 0" rpy="1.5707 0 0"/>
       <geometry>
-        <mesh filename="package://bots/meshes/mecanum_wheel_left.STL" scale="0.002 .002 0.002"/>
+        <mesh filename="package://ugv_ppo/meshes/mecanum_wheel_left.STL" scale="0.002 .002 0.002"/>
       </geometry>
       <material name="green"/>
     </visual>
@@ -337,7 +337,7 @@
     <visual name='scan_link_visual'>
       <origin xyz="0 0 0" rpy="0 0 0"/>
       <geometry>
-        <mesh filename = "package://bots/meshes/lidar.dae"/>
+        <mesh filename = "package://ugv_ppo/meshes/lidar.dae"/>
       </geometry>
     </visual>
 

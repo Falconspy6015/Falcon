@@ -20,7 +20,7 @@ from scripts.astar_planner import GridAStarPlanner, check_pos
 
 
 GOAL_REACHED_DIST = 0.40
-COLLISION_DIST = 0.50
+COLLISION_DIST = 0.28
 TIME_DELTA = 0.1
 
 
@@ -194,12 +194,13 @@ class MecanumDirectEnv(gym.Env, Node):
 
         # Smoothness & obstacle-avoidance shaping
         action_arr = np.clip(np.array(action, dtype=np.float32), -1.0, 1.0)
-        smooth_penalty = 0.05 * float(np.sum((action_arr - self.prev_action) ** 2))
+        smooth_penalty = 0.25 * float(np.sum((action_arr - self.prev_action) ** 2))
+        ang_penalty = 0.05 * float(abs(action_arr[2]))
         self.prev_action = action_arr
-        obs_penalty = 0.3 * (0.8 - min_scan) if min_scan < 0.8 else 0.0
+        obs_penalty = 0.1 * (math.exp(3.0 * (0.65 - min_scan)) - 1.0) if min_scan < 0.65 else 0.0
         heading_bonus = 0.1 * float(obs[self.environment_dim + 1])  # cos(angle_to_goal)
 
-        reward = progress * 10.0 + heading_bonus - smooth_penalty - obs_penalty - 0.05
+        reward = progress * 10.0 + heading_bonus - smooth_penalty - ang_penalty - obs_penalty - 0.05
         if reached:
             reward += 100.0
             self.vel_pub.publish(Twist())

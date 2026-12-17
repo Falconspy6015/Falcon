@@ -38,10 +38,9 @@ class PPOTester(Node):
             candidates.append(os.path.join(self.model_path, f"{self.file_name}.zip"))
             candidates.append(os.path.join(self.model_path, self.file_name))
         pkg_share = get_package_share_directory("ugv_ppo")
-        candidates.extend([
-            os.path.expanduser(f"~/Project_PathBlazers-real_bot/src/bots/models/{self.file_name}.zip"),
-            os.path.join(pkg_share, "models", f"{self.file_name}.zip"),
-        ])
+        candidates.append(
+            os.path.join(pkg_share, "models", f"{self.file_name}.zip")
+        )
         for path in candidates:
             if os.path.exists(path):
                 return path
