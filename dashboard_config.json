@@ -1,0 +1,193 @@
+{
+  "port": 8080,
+  "workspace": "${WORKSPACE}",
+  "ros_setup": "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash",
+  "conda_init": "${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh}",
+  "conda_env": "dhav",
+  "sequences": {
+    "inference": {
+      "name": "Inference (UAV + UGV)",
+      "services": [
+        "px4_sitl",
+        "ugv_uav_deploy",
+        "qgc",
+        "mavros",
+        "gz_sim",
+        "gazebo_uav_pose",
+        "setpoints",
+        "ppo_inference"
+      ]
+    },
+    "ugv_only": {
+      "name": "Pure UGV (Test/Train)",
+      "services": [
+        "ugv_gazebo",
+        "gz_sim",
+        "ugv_astar_planner",
+        "ugv_odom_tf_broadcaster",
+        "ugv_test_ppo",
+        "ugv_train_ppo"
+      ]
+    },
+    "uav_only": {
+      "name": "Pure UAV (Test/Train)",
+      "services": [
+        "px4_sitl",
+        "qgc",
+        "mavros",
+        "gz_sim",
+        "gazebo_uav_pose",
+        "setpoints",
+        "ppo_inference",
+        "obstacle_detector_publisher"
+      ]
+    },
+    "launch_files": {
+      "name": "Launch Files",
+      "services": [
+        "ugv_uav_deploy",
+        "ugv_uav_deploy_legacy",
+        "ugv_gazebo"
+      ]
+    },
+    "node_files": {
+      "name": "Node Files",
+      "services": [
+        "gazebo_uav_pose",
+        "setpoints",
+        "ppo_inference",
+        "obstacle_detector_publisher",
+        "ugv_astar_planner",
+        "ugv_odom_tf_broadcaster",
+        "ugv_test_ppo",
+        "ugv_train_ppo"
+      ]
+    }
+  },
+  "services": [
+    {
+      "id": "px4_sitl",
+      "name": "PX4 SITL (Gazebo f450)",
+      "description": "PX4 SITL + Gazebo headless server",
+      "env": "System + PX4",
+      "command": "cd ${PX4_DIR:-~/PX4-Autopilot} && PX4_GZ_WORLD=default PX4_GZ_MODEL_POSE=\"0,0,0.5,0,0,0\" HEADLESS=1 make px4_sitl gz_f450",
+      "kill_pattern": "px4|gz sim",
+      "startup_delay": 4.0
+    },
+    {
+      "id": "ugv_uav_deploy",
+      "name": "UAV-UGV Deploy Launch",
+      "description": "Main deployment launch file (uses conda torch)",
+      "env": "Conda + ROS2",
+      "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && ros2 launch uav_ppo uav_ugv_deploy.launch.py launch_px4:=false",
+      "startup_delay": 4.0
+    },
+    {
+      "id": "qgc",
+      "name": "QGroundControl",
+      "description": "Ground control station AppImage",
+      "env": "AppImage",
+      "command": "${QGC_PATH:-~/Downloads/QGroundControl-x86_64.AppImage}",
+      "kill_pattern": "QGroundControl",
+      "startup_delay": 2.0
+    },
+    {
+      "id": "mavros",
+      "name": "MAVROS",
+      "description": "MAVLink to ROS 2 bridge",
+      "env": "ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && ros2 launch mavros px4.launch fcu_url:=${FCU_URL:-udp://:14540@127.0.0.1:14580}",
+      "kill_pattern": "mavros",
+      "startup_delay": 2.0
+    },
+    {
+      "id": "gz_sim",
+      "name": "Gazebo Sim GUI",
+      "description": "Gazebo simulator client (gz sim -g)",
+      "env": "System",
+      "command": "export GZ_SIM_RESOURCE_PATH=${WORKSPACE}/install/ugv_ppo/share:${GZ_SIM_RESOURCE_PATH} && gz sim -g",
+      "kill_pattern": "gz sim -g",
+      "startup_delay": 3.0
+    },
+    {
+      "id": "gazebo_uav_pose",
+      "name": "Gazebo UAV Pose Bridge",
+      "description": "Bridges /world/default/pose/info to /gazebo/uav/pose (system python)",
+      "env": "System Python + ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && /usr/bin/python3 ${WORKSPACE}/src/uav_ppo/uav_ppo/gazebo_uav_pose.py",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "setpoints",
+      "name": "Setpoints Node",
+      "description": "Publishes UAV setpoints",
+      "env": "ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && ros2 run uav_ppo setpoints_node",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "ppo_inference",
+      "name": "PPO Inference Node",
+      "description": "Runs trained PPO policy inference",
+      "env": "Conda + ROS2",
+      "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && ros2 run uav_ppo ppo_inference",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "ugv_uav_deploy_legacy",
+      "name": "UAV-UGV Deploy Legacy Launch",
+      "description": "Legacy UAV-UGV deployment launch file",
+      "env": "Conda + ROS2",
+      "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && ros2 launch uav_ppo uav_ugv_deploy_legacy.launch.py",
+      "startup_delay": 4.0
+    },
+    {
+      "id": "ugv_gazebo",
+      "name": "UGV Gazebo Launch",
+      "description": "UGV-only Gazebo simulation launch",
+      "env": "ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && ros2 launch ugv_ppo ugv_gazebo.launch.py",
+      "startup_delay": 4.0
+    },
+    {
+      "id": "obstacle_detector_publisher",
+      "name": "Obstacle Detector Publisher",
+      "description": "Detects nearest obstacle from RGB-D point cloud",
+      "env": "System Python + ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && /usr/bin/python3 ${WORKSPACE}/src/uav_ppo/uav_ppo/obstacle_detector_publisher.py",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "ugv_astar_planner",
+      "name": "UGV A* Planner",
+      "description": "A* path planner node for UGV",
+      "env": "ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && python3 ${WORKSPACE}/src/ugv_ppo/scripts/astar_planner.py",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "ugv_odom_tf_broadcaster",
+      "name": "UGV Odom TF Broadcaster",
+      "description": "Broadcasts UGV odometry TF",
+      "env": "ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && python3 ${WORKSPACE}/src/ugv_ppo/scripts/odom_tf_broadcaster.py",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "ugv_test_ppo",
+      "name": "UGV Test PPO",
+      "description": "Evaluate UGV PPO policy",
+      "env": "Conda + ROS2",
+      "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && python3 ${WORKSPACE}/src/ugv_ppo/scripts/test_ppo.py",
+      "startup_delay": 1.0
+    },
+    {
+      "id": "ugv_train_ppo",
+      "name": "UGV Train PPO",
+      "description": "Train UGV PPO policy",
+      "env": "Conda + ROS2",
+      "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && python3 ${WORKSPACE}/src/ugv_ppo/scripts/train_ppo.py",
+      "startup_delay": 1.0
+    }
+  ]
+}

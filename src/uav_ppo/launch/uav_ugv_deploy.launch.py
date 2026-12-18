@@ -2,7 +2,9 @@ import json
 import os
 import sys
 from launch import LaunchDescription
-from launch.actions import ExecuteProcess, SetEnvironmentVariable
+from launch.actions import ExecuteProcess, SetEnvironmentVariable, DeclareLaunchArgument
+from launch.conditions import IfCondition
+from launch.substitutions import LaunchConfiguration
 from launch.substitutions import Command
 from launch_ros.actions import Node
 from ament_index_python.packages import get_package_share_directory
@@ -18,11 +20,18 @@ def generate_launch_description():
         value=f"{os.path.dirname(ugv_ppo_dir)}:{os.path.join(ugv_ppo_dir, 'world')}:{px4_dir}/Tools/simulation/gz/models"
     )
 
+    launch_px4_arg = DeclareLaunchArgument(
+        'launch_px4',
+        default_value='true',
+        description='Whether to launch PX4 SITL in a separate gnome-terminal'
+    )
+
     # 1. Start PX4 SITL instance headless (opens in an interactive terminal so you have pxh> access)
     px4_sitl = ExecuteProcess(
+        condition=IfCondition(LaunchConfiguration('launch_px4')),
         cmd=[
             'gnome-terminal', '--', 'bash', '-c',
-            f'cd {px4_dir} && PX4_GZ_WORLD=default HEADLESS=1 make px4_sitl gz_f450; exec bash'
+            f'cd {px4_dir} && PX4_GZ_WORLD=default PX4_GZ_MODEL_POSE="0,0,0.2,0,0,0" HEADLESS=1 make px4_sitl gz_f450; exec bash'
         ],
         output='screen'
     )
@@ -174,6 +183,7 @@ def generate_launch_description():
 )
 
     return LaunchDescription([
+        launch_px4_arg,
         set_gz_env,
         px4_sitl,
         ugv_bridge,
