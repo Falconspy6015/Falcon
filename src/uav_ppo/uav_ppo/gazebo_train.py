@@ -67,9 +67,10 @@ def main(args=None):
 
     env = GazeboTrainingEnv()
 
-    model_path = os.path.expanduser(
-        '~/ros2_ws/src/uav_ppo/models/ppo_random_obstacles_trajectory.zip'
-    )
+    from ament_index_python.packages import get_package_share_directory
+    uav_ppo_models = os.path.join(get_package_share_directory('uav_ppo'), 'models')
+
+    model_path = os.path.join(uav_ppo_models, 'ppo_random_obstacles_trajectory.zip')
 
     model = PPO.load(
         model_path,
@@ -107,9 +108,7 @@ def main(args=None):
 
     finally:
         model.save(
-            os.path.expanduser(
-                '~/ros2_ws/src/uav_ppo/models/ppo_gazebo_trained'
-            )
+            os.path.join(uav_ppo_models, 'ppo_gazebo_trained')
         )
 
         env.close()

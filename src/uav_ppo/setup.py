@@ -7,7 +7,7 @@ package_name = 'uav_ppo'
 setup(
     name=package_name,
     version='0.0.0',
-    packages=["scripts"],
+    packages=[package_name],
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
@@ -29,10 +29,10 @@ setup(
     },
     entry_points={
         'console_scripts': [
-           'ppo_inference = scripts.ppo_inference_node:main',
-           'setpoints_node = scripts.setpoints_node:main',
-           'gazebo_uav_pose = scripts.gazebo_uav_pose:main',
-           'obstacle_detector_publisher = scripts.obstacle_detector_publisher:main',
+           'ppo_inference = uav_ppo.ppo_inference_node:main',
+           'setpoints_node = uav_ppo.setpoints_node:main',
+           'gazebo_uav_pose = uav_ppo.gazebo_uav_pose:main',
+           'obstacle_detector_publisher = uav_ppo.obstacle_detector_publisher:main',
         ],
     },
 )

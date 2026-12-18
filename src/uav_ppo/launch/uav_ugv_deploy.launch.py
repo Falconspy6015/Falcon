@@ -1,40 +1,88 @@
 import json
 import os
+import sys
 from launch import LaunchDescription
 from launch.actions import ExecuteProcess, SetEnvironmentVariable
+from launch.substitutions import Command
 from launch_ros.actions import Node
+from ament_index_python.packages import get_package_share_directory
 
 def generate_launch_description():
-    sim_dir = os.path.expanduser('~/ros2_ws/src/cube_sim')
-    urdf_path = os.path.join(sim_dir, 'urdf', 'cube.urdf')
-    obstacle_urdf = os.path.join(sim_dir, 'urdf', 'obstacle.urdf')
+    ugv_ppo_dir = get_package_share_directory('ugv_ppo')
+    model_path = os.path.join(ugv_ppo_dir, 'urdf', 'mogi_bot_mecanum.urdf')
     px4_dir = os.path.expanduser('~/PX4-Autopilot')
 
-    # Set Gazebo resource path to include your cube_sim so it finds meshes/URDFs
+    # Set Gazebo resource path to include ugv_ppo and PX4 models
     set_gz_env = SetEnvironmentVariable(
         name='GZ_SIM_RESOURCE_PATH',
-        value=f"{sim_dir}:{px4_dir}/Tools/simulation/gz/models"
+        value=f"{os.path.dirname(ugv_ppo_dir)}:{os.path.join(ugv_ppo_dir, 'world')}:{px4_dir}/Tools/simulation/gz/models"
     )
 
-    # 1. Start PX4 SITL instance (opens in an interactive terminal so you have pxh> access)
+    # 1. Start PX4 SITL instance headless (opens in an interactive terminal so you have pxh> access)
     px4_sitl = ExecuteProcess(
         cmd=[
             'gnome-terminal', '--', 'bash', '-c',
-            f'cd {px4_dir} && make px4_sitl gz_f450; exec bash'
+            f'cd {px4_dir} && PX4_GZ_WORLD=default HEADLESS=1 make px4_sitl gz_f450; exec bash'
         ],
         output='screen'
     )
 
-    # 2. Spawn the cube UGV into the default PX4 Gazebo world
-    spawn_ugv = ExecuteProcess(
-        cmd=[
-            'ros2', 'run', 'ros_gz_sim', 'create',
-            '-world', 'default',
-            '-file', urdf_path,
-            '-name', 'cube',
-            '-x', '0', '-y', '2', '-z', '0.5'  # Offset slightly so it doesn't spawn inside the drone
+    # Bridge UGV topics and Gazebo world services (required by ugv_ppo scripts)
+    ugv_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        output='screen',
+        arguments=[
+            '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+            '/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist',
+            '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry',
+            '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan',
+            '/world/default/control@ros_gz_interfaces/srv/ControlWorld',
+            '/world/default/set_pose@ros_gz_interfaces/srv/SetEntityPose',
+            '/world/default/model/my_robot/pose@geometry_msgs/msg/PoseStamped[gz.msgs.Pose',
+            '/model/my_robot/odometry_with_covariance@nav_msgs/msg/Odometry[gz.msgs.OdometryWithCovariance',
         ],
-        output='screen'
+    )
+
+    # 2. Publish mecanum UGV robot_description and spawn it into the Gazebo world
+    ugv_rsp = Node(
+        package='robot_state_publisher',
+        executable='robot_state_publisher',
+        output='screen',
+        parameters=[{'robot_description': Command(['xacro ', model_path]), 'use_sim_time': True}],
+        remappings=[('/tf', 'tf'), ('/tf_static', 'tf_static')],
+    )
+
+    spawn_ugv = Node(
+        package='ros_gz_sim',
+        executable='create',
+        output='screen',
+        arguments=['-world', 'default', '-name', 'my_robot', '-topic', 'robot_description', '-x', '0', '-y', '2', '-z', '0.5', '-Y', '0'],
+        parameters=[{'use_sim_time': True}],
+    )
+
+    spawn_goal_marker = Node(
+        package='ros_gz_sim',
+        executable='create',
+        output='screen',
+        arguments=[
+            '-world', 'default', '-name', 'goal_marker', '-string',
+            '<sdf version="1.6"><model name="goal_marker"><static>true</static><link name="link"><visual name="visual"><geometry><cylinder><radius>0.2</radius><length>0.05</length></cylinder></geometry><material><ambient>0 1 0 0.8</ambient><diffuse>0 1 0 0.8</diffuse></material></visual></link></model></sdf>',
+            '-x', '1', '-y', '0', '-z', '0.03'
+        ],
+        parameters=[{'use_sim_time': True}],
+    )
+
+    spawn_subgoal_marker = Node(
+        package='ros_gz_sim',
+        executable='create',
+        output='screen',
+        arguments=[
+            '-world', 'default', '-name', 'subgoal_marker', '-string',
+            '<sdf version="1.6"><model name="subgoal_marker"><static>true</static><link name="link"><visual name="visual"><geometry><cylinder><radius>0.14</radius><length>0.05</length></cylinder></geometry><material><ambient>0 0.4 1 0.8</ambient><diffuse>0 0.4 1 0.8</diffuse></material></visual></link></model></sdf>',
+            '-x', '1', '-y', '0', '-z', '0.03'
+        ],
+        parameters=[{'use_sim_time': True}],
     )
 
     obstacle_positions = [
@@ -106,7 +154,7 @@ def generate_launch_description():
         package='uav_ppo',
         executable='ppo_inference',
         name='ppo_inference_node',
-        prefix='/home/aarush/rl_env/bin/python',
+        prefix=os.environ.get('RL_PYTHON', sys.executable),
         output='screen'
     )
     '''
@@ -114,7 +162,7 @@ def generate_launch_description():
     package='uav_ppo',
     executable='gazebo_train',
     name='gazebo_training_node',
-    prefix='/home/aarush/rl_env/bin/python',
+    prefix=os.environ.get('RL_PYTHON', sys.executable),
     output='screen'
     )
     
@@ -128,7 +176,11 @@ def generate_launch_description():
     return LaunchDescription([
         set_gz_env,
         px4_sitl,
+        ugv_bridge,
+        ugv_rsp,
         spawn_ugv,
+        spawn_goal_marker,
+        spawn_subgoal_marker,
         *spawn_obstacles
         #gazebo_training_node
         #ppo_node

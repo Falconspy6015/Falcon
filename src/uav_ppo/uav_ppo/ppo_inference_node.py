@@ -5,6 +5,7 @@ import rclpy
 from rclpy.node import Node
 import numpy as np
 from geometry_msgs.msg import PoseStamped, TwistStamped, Pose, PoseArray
+from nav_msgs.msg import Odometry
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from stable_baselines3 import PPO
 
@@ -40,8 +41,8 @@ class PPOInferenceNode(Node):
 
         # Subscribers
         self.ugv_sub = self.create_subscription(
-            PoseStamped,
-            'model/cube/pose',
+            Odometry,
+            '/model/my_robot/odometry_with_covariance',
             self.ugv_callback,
             10
         )
@@ -72,9 +73,9 @@ class PPOInferenceNode(Node):
         self.timer = self.create_timer(self.dt, self.control_loop)
 
     def ugv_callback(self, msg):
-        self.ugv_pos[0] = msg.pose.position.x
-        self.ugv_pos[1] = msg.pose.position.y
-        self.ugv_pos[2] = msg.pose.position.z
+        self.ugv_pos[0] = msg.pose.pose.position.x
+        self.ugv_pos[1] = msg.pose.pose.position.y
+        self.ugv_pos[2] = msg.pose.pose.position.z
         self.get_logger().info(
           f"UGV Position Received -> x: {self.ugv_pos[0]:.3f}, y: {self.ugv_pos[1]:.3f}, z: {self.ugv_pos[2]:.3f}",
           throttle_duration_sec=1.0
