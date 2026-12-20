@@ -14,8 +14,10 @@
         "mavros",
         "gz_sim",
         "gazebo_uav_pose",
+        "rgbd_pointcloud_bridge",
         "setpoints",
-        "ppo_inference"
+        "obstacle_detector_publisher",
+        "uav_train_ppo"
       ]
     },
     "ugv_only": {
@@ -37,9 +39,12 @@
         "mavros",
         "gz_sim",
         "gazebo_uav_pose",
+        "rgbd_pointcloud_bridge",
         "setpoints",
         "ppo_inference",
-        "obstacle_detector_publisher"
+        "obstacle_detector_publisher",
+        "uav_train_ppo"
+        
       ]
     },
     "launch_files": {
@@ -55,7 +60,7 @@
       "services": [
         "gazebo_uav_pose",
         "setpoints",
-        "ppo_inference",
+        "uav_train_ppo",
         "obstacle_detector_publisher",
         "ugv_astar_planner",
         "ugv_odom_tf_broadcaster",
@@ -188,6 +193,25 @@
       "env": "Conda + ROS2",
       "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && python3 ${WORKSPACE}/src/ugv_ppo/scripts/train_ppo.py",
       "startup_delay": 1.0
+    },
+
+    {
+      "id": "uav_train_ppo",
+      "name": "UAV train PPO ",
+      "description": "Train UAV PPO policy",
+      "env": "Conda + ROS2",
+      "command": "source ${CONDA_SH:-~/miniconda3/etc/profile.d/conda.sh} && conda activate ${CONDA_ENV:-dhav} && source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && python3 ${WORKSPACE}/src/Falcon/src/uav_ppo/uav_ppo/gazebo_train.py",
+      "startup_delay": 1.0
+    },
+
+    {
+      "id": "rgbd_pointcloud_bridge",
+      "name": "RGB-D Point Cloud Bridge",
+      "description": "Bridges Gazebo point cloud to ROS 2",
+      "env": "ROS2",
+      "command": "source /opt/ros/${ROS_DISTRO:-jazzy}/setup.bash && source ${WORKSPACE}/install/setup.bash && ros2 run ros_gz_bridge parameter_bridge /f450/rgbd/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked",
+      "startup_delay": 1.0
     }
+    
   ]
 }
