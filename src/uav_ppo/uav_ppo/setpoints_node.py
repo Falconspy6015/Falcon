@@ -19,7 +19,13 @@ class WaypointNode(Node):
         self.last_arm_request_time = self.get_clock().now()
 
         # Target threshold in meters
-        self.target_threshold = 0.3  
+        self.target_threshold = 0.5  
+
+        # Yaw hold settings
+        self.yaw_locked = False
+        self.held_yaw = None
+        self.yaw_lock_target = None
+        self.yaw_unlock_distance = 0.5
 
         # Publishers & Subscribers
         self.setpoint_pub = self.create_publisher(
@@ -93,6 +99,62 @@ class WaypointNode(Node):
 
         # 1. Target setpoint retrieval
         x_target, y_target, z_target = self.setpoints[self.current_setpoint_idx]
+        
+        dx = x_target - self.current_pose.pose.position.x
+        dy = y_target - self.current_pose.pose.position.y
+        dz = z_target - self.current_pose.pose.position.z
+        distance = math.sqrt(dx**2 + dy**2 + dz**2)
+        desired_yaw = math.atan2(dy, dx)
+        q = self.current_pose.pose.orientation
+
+        sin_yaw = 2.0 * (q.w * q.z + q.x * q.y)
+        cos_yaw = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
+
+        actual_yaw = math.atan2(sin_yaw, cos_yaw)
+        
+        if self.pose_recieved:
+
+            if self.yaw_locked:
+
+                # Check whether the target has moved significantly
+                target_shift = math.sqrt(
+                    (x_target - self.yaw_lock_target[0])**2 +
+                    (y_target - self.yaw_lock_target[1])**2 +
+                    (z_target - self.yaw_lock_target[2])**2
+                )
+
+                if target_shift > self.yaw_unlock_distance:
+                    self.yaw_locked = False
+                    self.held_yaw = None
+                    self.yaw_lock_target = None
+
+                    self.get_logger().info(
+                        'Target moved. Resuming yaw tracking.'
+                    )
+
+            # Lock yaw when the UAV reaches the target threshold
+            if not self.yaw_locked and distance < self.target_threshold:
+
+                self.held_yaw = actual_yaw
+                self.yaw_locked = True
+
+                self.yaw_lock_target = (
+                    x_target,
+                    y_target,
+                    z_target
+                )
+
+                self.get_logger().info(
+                    f'Target reached. Locking yaw at '
+                    f'{math.degrees(self.held_yaw):.2f}°'
+                )
+
+        # Select yaw command
+        if self.yaw_locked:
+            commanded_yaw = self.held_yaw
+        else:
+            commanded_yaw = desired_yaw
+
 
         # 2. Build PoseStamped Message
         pose = PoseStamped()
@@ -101,7 +163,24 @@ class WaypointNode(Node):
         pose.pose.position.x = x_target
         pose.pose.position.y = y_target
         pose.pose.position.z = z_target
-        pose.pose.orientation.w = 1.0
+
+        pose.pose.orientation.x = 0.0
+        pose.pose.orientation.y = 0.0
+        pose.pose.orientation.z = math.sin(desired_yaw / 2.0)
+        pose.pose.orientation.w = math.cos(desired_yaw / 2.0)
+
+
+        self.get_logger().info(
+            f"Desired: {math.degrees(desired_yaw):.2f}°, "
+            f"Commanded: {math.degrees(commanded_yaw):.2f}°, "
+            f"Actual: {math.degrees(actual_yaw):.2f}°"
+        )
+        
+        self.get_logger().info(
+    f"Locked: {self.yaw_locked}, "
+    f"Held yaw: {f'{math.degrees(self.held_yaw):.2f}' if self.held_yaw is not None else 'None'}"
+    f"Commanded yaw: {math.degrees(commanded_yaw):.2f}"
+        )
 
         # Continuously stream setpoint
         self.setpoint_pub.publish(pose)

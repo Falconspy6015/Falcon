@@ -31,6 +31,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
 from geometry_msgs.msg import PoseStamped, TwistStamped, Pose, PoseArray , PointStamped
+from nav_msgs.msg import Odometry
 
 
 class GazeboROSNode(Node):
@@ -52,8 +53,8 @@ class GazeboROSNode(Node):
         self.uav_pose_count = 0
 
         self.ugv_sub = self.create_subscription(
-            PoseStamped,
-            '/model/ros/cube/pose',
+            Odometry,
+            '/model/my_robot/odometry_with_covariance',
             self.ugv_callback,
             10
         )
@@ -135,9 +136,9 @@ class GazeboROSNode(Node):
     def ugv_callback(self, msg):
         with self.lock:
             self.ugv_pos = np.array([
-                msg.pose.position.x,
-                msg.pose.position.y,
-                msg.pose.position.z
+                msg.pose.pose.position.x,
+                msg.pose.pose.position.y,
+                msg.pose.pose.position.z
             ])
             self.ugv_pose_received = True
 
