@@ -42,6 +42,29 @@
       </visual>
 
   </link>
+
+  <!-- Upward-facing AprilTag 36h11, ID 0, for UAV camera detection. -->
+  <link name="april_tag_link">
+    <inertial>
+      <mass value="0.001"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="1e-7" ixy="0" ixz="0"
+               iyy="1e-7" iyz="0" izz="1e-7"/>
+    </inertial>
+    <visual name="april_tag_visual">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="package://ugv_ppo/meshes/apriltag_36h11_id0.obj"/>
+      </geometry>
+    </visual>
+  </link>
+
+  <joint name="april_tag_mount" type="fixed">
+    <origin xyz="0 0 0.101" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="april_tag_link"/>
+  </joint>
+
   <joint type="continuous" name="front_left_wheel_joint">
     <origin xyz="0.15 0.15 0" rpy="-1.5707 0 0"/>
     <child link="front_left_wheel"/>

@@ -1,0 +1,11 @@
+newmtl tag_black
+Ka 0.01 0.01 0.01
+Kd 0.01 0.01 0.01
+Ks 0 0 0
+illum 1
+
+newmtl tag_white
+Ka 0.95 0.95 0.95
+Kd 0.95 0.95 0.95
+Ks 0 0 0
+illum 1
