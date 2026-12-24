@@ -33,6 +33,7 @@ setup(
            'setpoints_node = uav_ppo.setpoints_node:main',
            'gazebo_uav_pose = uav_ppo.gazebo_uav_pose:main',
            'obstacle_detector_publisher = uav_ppo.obstacle_detector_publisher:main',
+           'apriltag_detector = uav_ppo.apriltag_detector_node:main',
         ],
     },
 )

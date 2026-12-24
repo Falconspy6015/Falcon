@@ -53,6 +53,19 @@ def generate_launch_description():
         ],
     )
 
+    # Bridge the F450's downward-facing RGB-D camera into ROS 2.
+    f450_rgbd_bridge = Node(
+        package='ros_gz_bridge',
+        executable='parameter_bridge',
+        name='f450_rgbd_bridge',
+        output='screen',
+        arguments=[
+            '/f450/rgbd/image@sensor_msgs/msg/Image[gz.msgs.Image',
+            '/f450/rgbd/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+            '/f450/rgbd/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
+        ],
+    )
+
     # 2. Publish mecanum UGV robot_description and spawn it into the Gazebo world
     ugv_rsp = Node(
         package='robot_state_publisher',
@@ -187,6 +200,7 @@ def generate_launch_description():
         set_gz_env,
         px4_sitl,
         ugv_bridge,
+        f450_rgbd_bridge,
         ugv_rsp,
         spawn_ugv,
         spawn_goal_marker,
